@@ -1,0 +1,113 @@
+/* La pantalla de la cámara (PLAN §6.1): negra, el visor completo y tres cosas abajo: la última foto, el botón
+   grande y Listo. La pantalla de repetir (P58) sale solo si hace falta. */
+:root {
+  color-scheme: dark;
+  --amarillo: #ffd60a;
+  --rojo: #ff453a;
+  --gris: #2c2c2e;
+  --gris2: #3a3a3c;
+  --suave: #c7c7cc;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff;
+  font: 17px/1.3 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  overscroll-behavior: none; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button:disabled { opacity: .35; cursor: default; }
+[hidden] { display: none !important; }
+.pantalla { position: fixed; inset: 0; }
+
+/* ── la cámara */
+#visor { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+#destello { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .3s; }
+#destello.on { opacity: .75; transition: none; }
+
+.arriba {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 14px;
+  background: linear-gradient(rgba(0, 0, 0, .7), transparent);
+  font-weight: 600; font-variant-numeric: tabular-nums;
+}
+#resolucion { font-size: 13px; font-weight: 500; color: var(--suave); }
+
+#carteles {
+  position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 50px); z-index: 3;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.cartel {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(44, 44, 46, .96); font-size: 15px;
+}
+.cartel span { flex: 1; }
+.cartel button { padding: 9px 13px; border-radius: 10px; background: var(--gris2); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.cartel.amarillo { background: var(--amarillo); color: #000; font-size: 17px; }
+.cartel.amarillo button { background: rgba(0, 0, 0, .14); }
+
+#sin-camara {
+  position: absolute; inset: 0; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: 30px; text-align: center; color: var(--suave);
+}
+
+.abajo {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  padding: 22px 22px calc(env(safe-area-inset-bottom) + 20px);
+  background: linear-gradient(transparent, rgba(0, 0, 0, .7));
+}
+#disparar {
+  justify-self: center; width: 78px; height: 78px; border-radius: 50%; background: #fff;
+  box-shadow: 0 0 0 4px #000, 0 0 0 8px #fff; transition: transform .08s;
+}
+#disparar:active:not(:disabled) { transform: scale(.9); }
+#miniatura {
+  justify-self: start; position: relative; width: 58px; height: 58px; border-radius: 10px; overflow: hidden;
+  background: var(--gris); border: 2px solid #fff;
+}
+#miniatura img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#miniatura.vacia { border-color: var(--gris2); }
+#miniatura.vacia img { display: none; }
+#miniatura.mala::after {                     /* la última salió mal: se repite al tocar Listo */
+  content: ''; position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--amarillo); box-shadow: 0 0 0 2px #000;
+}
+#listo {
+  justify-self: end; padding: 15px 22px; border-radius: 30px; background: var(--amarillo); color: #000;
+  font-weight: 700; font-size: 18px;
+}
+
+/* ── repetir la foto que salió mal (P58) */
+#revisar { display: flex; flex-direction: column; background: #000; }
+#revisar .arriba { position: static; background: none; justify-content: center; }
+#rev-img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+#rev-motivo { margin: 14px 20px 0; text-align: center; font-size: 22px; font-weight: 700; }
+#rev-datos { margin: 6px 20px 0; text-align: center; font-size: 12px; color: #8e8e93; font-variant-numeric: tabular-nums; }
+.botones { display: flex; gap: 12px; padding: 16px 20px calc(env(safe-area-inset-bottom) + 16px); }
+.boton { flex: 1; padding: 16px; border-radius: 14px; font-weight: 700; font-size: 18px; text-align: center; }
+.boton.principal { background: var(--amarillo); color: #000; }
+.boton.secundario { background: var(--gris); }
+#sin-camara .boton { flex: none; padding: 16px 22px; }
+
+/* ── el menú de la miniatura, como hoja de opciones de iOS */
+#menu {
+  margin: auto auto 0; width: 100%; max-width: 520px; max-height: none;
+  padding: 8px 10px calc(env(safe-area-inset-bottom) + 10px);
+  background: transparent; border: 0; color: #fff;
+}
+#menu::backdrop { background: rgba(0, 0, 0, .55); }
+#menu .grupo { margin-bottom: 8px; border-radius: 14px; overflow: hidden; background: var(--gris); }
+#menu .grupo button { display: block; width: 100%; padding: 17px; border-top: 1px solid var(--gris2); color: #0a84ff; font-size: 19px; }
+#menu .grupo button:first-of-type { border-top: 0; }
+#menu .grupo .peligro { color: var(--rojo); }
+#menu .grupo .fuerte { font-weight: 600; }
+#menu-info { margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--gris2); font-size: 13px; color: #8e8e93; text-align: center; }
+
+/* ── avisos cortos */
+#aviso {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 136px); z-index: 5;
+  transform: translateX(-50%); max-width: 88vw; padding: 10px 16px; border-radius: 12px;
+  background: rgba(30, 30, 30, .94); font-size: 15px; text-align: center;
+}

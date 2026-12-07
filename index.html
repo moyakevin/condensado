@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Condensado">
+<meta name="description" content="Fotos de los tickets del día → la hoja condensada para el hi-lo.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="stylesheet" href="css/app.css">
+<title>Condensado</title>
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<!-- La única pantalla (PLAN §6.1): la cámara -->
+<main id="camara" class="pantalla">
+  <video id="visor" autoplay muted playsinline></video>
+  <div id="destello"></div>
+
+  <header class="arriba">
+    <span id="cuenta">0 fotos</span>
+    <span id="resolucion"></span>
+  </header>
+
+  <div id="carteles">
+    <div id="actualizar" class="cartel" hidden>
+      <span>Hay una versión nueva de la app.</span>
+      <button id="actualizar-si" type="button">Actualizar</button>
+    </div>
+    <div id="instalar" class="cartel" hidden>
+      <span>Instálala para usarla sin señal y que el teléfono no borre las fotos:
+        <b>Compartir → Agregar a pantalla de inicio</b>.</span>
+      <button id="instalar-no" type="button">Entendido</button>
+    </div>
+    <div id="repitiendo" class="cartel amarillo" hidden>
+      <span>Repite la foto <b id="rep-n"></b></span>
+      <button id="rep-cancelar" type="button">Cancelar</button>
+    </div>
+  </div>
+
+  <div id="sin-camara" hidden>
+    <p id="sin-camara-texto"></p>
+    <button id="sin-camara-iphone" class="boton principal" type="button">Tomar con la cámara del iPhone</button>
+  </div>
+  <input id="archivo" type="file" accept="image/*" capture="environment" hidden>
+
+  <footer class="abajo">
+    <button id="miniatura" class="vacia" type="button" aria-label="Fotos del día"><img id="mini-img" alt=""></button>
+    <button id="disparar" type="button" aria-label="Tomar la foto" disabled></button>
+    <button id="listo" type="button">Listo</button>
+  </footer>
+</main>
+
+<!-- Solo sale al tocar Listo, si una foto salió mal (P58) -->
+<section id="revisar" class="pantalla" hidden>
+  <header class="arriba"><span id="rev-titulo"></span></header>
+  <img id="rev-img" alt="La foto que salió mal">
+  <p id="rev-motivo"></p>
+  <p id="rev-datos"></p>
+  <div class="botones">
+    <button id="rev-usar" class="boton secundario" type="button">Usarla así</button>
+    <button id="rev-repetir" class="boton principal" type="button">Repetirla</button>
+  </div>
+</section>
+
+<dialog id="menu">
+  <div class="grupo">
+    <p id="menu-info"></p>
+    <button id="m-compartir" type="button">Compartir las fotos</button>
+    <button id="m-iphone" type="button">Tomar con la cámara del iPhone</button>
+    <button id="m-borrar" type="button">Borrar la última foto</button>
+    <button id="m-otro" class="peligro" type="button">Empezar otro día</button>
+  </div>
+  <div class="grupo"><button id="m-cerrar" class="fuerte" type="button">Cancelar</button></div>
+</dialog>
+
+<div id="aviso" role="status" hidden></div>
+</body>
+</html>
