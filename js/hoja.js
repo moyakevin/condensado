@@ -1,6 +1,6 @@
-// La hoja lista para imprimir (PLAN §5, el v7). Es una página aparte porque en el iPhone un iframe no se imprime
-// solo: se imprime la página que lo tiene. Aquí el condensado ES la página (lo arma pagina.js), con una barra
-// encima que no sale en el papel.
+// La hoja lista para imprimir (PLAN §5, el v7). Aquí el condensado ES la página (lo arma pagina.js), con una barra
+// que no sale en el papel. Imprimir no usa la impresión del navegador (en la app instalada del iPhone no hace nada):
+// arma un PDF con js/imprimir.js y lo manda a la hoja de compartir, donde está Imprimir.
 import { leer } from './datos.js';
 import { pagina } from './pagina.js';
 

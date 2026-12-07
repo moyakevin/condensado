@@ -8,6 +8,7 @@
   --gris2: #3a3a3c;
   --suave: #c7c7cc;
 }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* que el iPhone no agrande la letra por su cuenta */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
   margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff;
