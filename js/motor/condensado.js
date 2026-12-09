@@ -171,7 +171,8 @@ function cDoor(r, p) {
   const hh = t.cut ? hb(t.cut, 'i-scissors') : t.h !== '6/8' ? hb(t.h) : '<span class="dim">6/8</span>';
   const size = t.m.name.length >= 12 ? ' xl' : t.m.name.length >= 9 ? ' lg' : '';
   const frames = [...new Set(r.ts.flatMap((x) => x.frames))];
-  const tags = [[badge('MONO', true), t.mono], [badge('MOLDED', true), t.conm]].filter(([, on]) => on).map(([x]) => ' ' + x).join('');
+  const tags = [[badge('REMAKE', true), t.remake], [badge('MONO', true), t.mono], [badge('BIFOLD', true), t.bifold],
+    [badge('ADA', true), t.ada], [badge('MOLDED', true), t.conm]].filter(([, on]) => on).map(([x]) => ' ' + x).join('');
   return `<td><span class="cell${size}">${pic(t.m.pic)}${name} ${w} × ${hh}</span>`
     + `<span class="sub fc">${frames.join(' · ')}${tags}</span></td>`;
 }
@@ -439,7 +440,7 @@ function stilesPanel(d) {
   const rows = d.stiles.map(([[st, typ, hh], nums]) => {
     const bdg = hh !== '6/8' ? ` ${hb(hh)}` : '';
     const refs = nums.length <= 4 ? tlist(nums, ', ') : plural(nums.length, 'ticket');
-    return `<div class="li">${ic('i-stile')}<b>ST ${inch(st)} ${typ}</b>${bdg}<span class="r mute">${refs}</span></div>`;
+    return `<div class="li">${ic('i-stile')}<b>ST ${st ? inch(st) : '?'} ${typ}</b>${bdg}<span class="r mute">${refs}</span></div>`;
   });
   return `<div class="ph">${ic('i-stile')}STILES TODAY</div><div class="list stl3">${rows.join('')}</div>`;
 }

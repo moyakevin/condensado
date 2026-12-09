@@ -1,10 +1,14 @@
 // Revisión de cada foto apenas la tomas (PLAN §6.2), sin interrumpirte: si salió borrosa, oscura o con reflejo,
 // al tocar Listo te la enseña para que la repitas (P58). Se mide sobre la copia de 1024 px de lado largo.
-// 🟡 Los límites son provisionales: salen de tus 26 fotos de muestra (todas se leen bien) y se ajustan en la Fase 1
-// con fotos tomadas desde la app. Con tus fotos (2026-12-07): nitidez 1118–5319; las mismas con 1 px de
-// desenfoque, 27–223; con 2 px, 2–13. Brillo 123–161. Quemado en blanco: 0,02 % como mucho.
+// La nitidez sale de las fotos tomadas desde la app (3024×4032): en las 44 del 12/08, las que el OCR no pudo leer o
+// leyó a medias midieron 473–772, y las que leyó bien, 994 en adelante (las 26 de muestra, 1118–5319). En las 58 del
+// 12/09 salieron 20 por debajo de 900: todas se leyeron mal o a medias (la de 867 perdió su card; la de 890 se leyó
+// con dudas, y a 1536 px ya no), y la menos nítida que se leyó bien midió 950. Con 150, solo 3 de esas 20 pedían
+// repetirse.
+// 🟡 El brillo y el reflejo siguen provisionales: en las 70 fotos, brillo 113–161 y quemado en blanco 0,02 % como
+// mucho; ninguna salió oscura ni con reflejo.
 export const LIMITES = {
-  nitidez: 150,    // por debajo: borrosa
+  nitidez: 900,    // por debajo: borrosa
   brillo: 55,      // por debajo: oscura
   reflejo: 0.02,   // más del 2 % de la foto quemada en blanco: reflejo
 };

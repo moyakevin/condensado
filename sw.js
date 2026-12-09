@@ -2,7 +2,7 @@
 // con o sin señal. Cuando sale una versión nueva, la baja pero espera a que toques Actualizar.
 // ⚠ Cada vez que cambie cualquier archivo de la app, cambia VERSION (si no, el teléfono se queda con la vieja).
 // La prueba pruebas/app.test.mjs revisa que ARCHIVOS tenga todos los archivos de la app.
-const VERSION = 'condensado-2026-12-07e';
+const VERSION = 'condensado-2026-12-09c';
 const ARCHIVOS = [
   './',
   'index.html',
@@ -16,6 +16,10 @@ const ARCHIVOS = [
   'js/hoja.js',
   'js/imprimir.js',
   'js/lector.js',
+  'js/lector/armar.js',
+  'js/lector/geometria.js',
+  'js/lector/leer-hoja.js',
+  'js/lector/texto.js',
   'js/pagina.js',
   'js/motor/catalogo.js',
   'js/motor/condensado.js',

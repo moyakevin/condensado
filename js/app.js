@@ -68,13 +68,19 @@ async function encender() {
   }
 }
 
+/** el botón se queda apretado mientras el iPhone saca la foto; el destello dice que ya quedó: hasta entonces,
+ *  quieto (PLAN §6.2) */
 async function disparar() {
   if (ocupada || !camara.viva()) return;
   ocupada = true;
-  destello();
+  $('disparar').classList.add('tomando');
   try {
-    await guardar(await camara.tomar(visor));
+    const foto = await camara.tomar(visor);
+    $('disparar').classList.remove('tomando');
+    destello();
+    await guardar(foto);
   } finally {
+    $('disparar').classList.remove('tomando');
     ocupada = false;
   }
 }
@@ -86,9 +92,9 @@ async function desdeArchivo(e) {
 }
 
 /** revisa la foto y la guarda al final, o en el lugar de la que se está repitiendo */
-async function guardar({ blob, ancho, alto, chica }) {
+async function guardar({ blob, ancho, alto, chica, toma }) {
   const medidas = medir(chica);
-  const f = { blob, ancho, alto, medidas, problema: problema(medidas), aceptada: false, mini: await camara.miniatura(chica), hora: Date.now() };
+  const f = { blob, ancho, alto, medidas, problema: problema(medidas), aceptada: false, mini: await camara.miniatura(chica), hora: Date.now(), toma };
   if (repitiendo) {
     f.id = repitiendo.id;
     await datos.cambiarFoto(f);
@@ -159,10 +165,18 @@ function mostrar(cual) {
 async function abrirMenu() {
   const version = 'caches' in window ? (await caches.keys()).find((k) => k.startsWith('condensado-')) : null;
   const cam = visor.videoWidth ? `cámara ${visor.videoWidth}×${visor.videoHeight}` : '';
-  $('menu-info').textContent = [nFotos(fotos.length), cam, version].filter(Boolean).join(' · ');
+  $('menu-info').textContent = [nFotos(fotos.length), cam, comoToma(), version].filter(Boolean).join(' · ');
   $('m-compartir').disabled = !fotos.length;
   $('m-borrar').disabled = !fotos.length;
   $('menu').showModal();
+}
+
+/** cómo está sacando las fotos: de verdad o del video, y cuánto tardó la última (para ajustar con tus días) */
+function comoToma() {
+  if (!visor.videoWidth) return '';
+  const { modo, ultima } = camara.modo();
+  const u = ultima ? ` (la última: ${ultima.modo === 'foto' ? 'foto' : 'video'}, ${(ultima.ms / 1000).toFixed(1)} s${ultima.error ? `, ${ultima.error}` : ''})` : '';
+  return (modo === 'foto' ? 'fotos de verdad' : 'cuadros del video') + u;
 }
 
 function cerrarMenu() {
@@ -173,7 +187,7 @@ function cerrarMenu() {
 function compartir() {
   const nombre = (i) => `foto-${String(i + 1).padStart(2, '0')}.jpg`;
   const archivos = fotos.map((f, i) => new File([f.blob], nombre(i), { type: f.blob.type || 'image/jpeg' }));
-  const medidas = fotos.map((f, i) => ({ foto: nombre(i), ancho: f.ancho, alto: f.alto, ...f.medidas, problema: f.problema, aceptada: f.aceptada }));
+  const medidas = fotos.map((f, i) => ({ foto: nombre(i), ancho: f.ancho, alto: f.alto, ...f.medidas, problema: f.problema, aceptada: f.aceptada, toma: f.toma }));
   const conMedidas = { files: [...archivos, new File([JSON.stringify(medidas, null, 1)], 'medidas.json', { type: 'application/json' })] };
   const paquete = navigator.canShare?.(conMedidas) ? conMedidas : { files: archivos };
   if (!navigator.canShare?.(paquete)) {

@@ -64,6 +64,11 @@ button:disabled { opacity: .35; cursor: default; }
   box-shadow: 0 0 0 4px #000, 0 0 0 8px #fff; transition: transform .08s;
 }
 #disparar:active:not(:disabled) { transform: scale(.9); }
+#disparar.tomando {                          /* sacando la foto: quieto hasta el destello */
+  transform: scale(.82); background: var(--amarillo); box-shadow: 0 0 0 4px #000, 0 0 0 8px var(--amarillo);
+  animation: tomando .6s ease-in-out infinite alternate;
+}
+@keyframes tomando { to { transform: scale(.72); } }
 #miniatura {
   justify-self: start; position: relative; width: 58px; height: 58px; border-radius: 10px; overflow: hidden;
   background: var(--gris); border: 2px solid #fff;

@@ -4,7 +4,8 @@
 import { F, Frac, inch } from './fracciones.js';
 import {
   RAIL, RAILS, STILE, STILE_TYPE, MAX_STACK, MIN_STACK, SMALL_TICKET, HAND_FOAM, ZONE_WIN, ZONE_CHANGES,
-  MAD_INSERT_W, MAD_INSERT_H, MON80_INSERT_H, MODELS, PIECES_PER, mdfParts, ftin, wclass,
+  MAD_INSERT_W, MAD_INSERT_H, MON80_INSERT_H, MODELS, PIECES_PER, FIRE, PUSH, REMAKE_FIRST, REMAKE_EVERY,
+  mdfParts, ftin, wclass,
 } from './catalogo.js';
 
 const sum = (xs) => xs.reduce((a, b) => a + b, 0);
@@ -25,10 +26,13 @@ export class Ticket {
    * @param {Frac} [o.stile]        largo del estilo si no es el normal
    * @param {[Frac, Frac]} [o.skinDim]  medida final de la piel cortada (DimInst): [18⅜, 79¾]
    * @param {string} [o.skinCut]    lados cortados: 'L', 'R', 'T', 'B' (ronda 9)
+   * @param {Frac} [o.rail]         ancho de cada rail si no es 1-1/8 (las 7/4 y las de fuego: 1-1/4, P93)
+   * @param {boolean} [o.bifold]    bifold (P81, P86)    · [o.ada] ADA (P87)    · [o.remake] naranja (P85, P89)
+   * @param {boolean} [o.mismo]     comparte la prensa y el ticket con el anterior: un card con dos modelos (P88)
    */
   constructor(n, doors, model, w, o = {}) {
     const { h = '6/8', frames = ['J50F52'], core = null, cut = null, seq = null, skin = null, stile = null,
-      skinDim = null, skinCut = '' } = o;
+      skinDim = null, skinCut = '', rail = null, bifold = false, ada = false, remake = false, mismo = false } = o;
     this.n = String(n);
     this.doors = doors;
     this.model = model;
@@ -51,13 +55,23 @@ export class Ticket {
     const flat = this.fam === 'flat';
     this.mono = flat && this.thick === 7;                                  // R3
     this.conm = model === 'CONMORE' && this.kind === 'M';                  // R17
+    // P81/P86: la bifold lleva su marca y solo pide la piel y, si es sólida, su core (ni foam ni MDF).
+    // P87: la ADA lleva su marca y por lo demás va como las otras. P85/P89: el remake (naranja) lleva su marca y
+    // va donde lo pone ponerRemakes. P88: "mismo" = comparte la prensa y el ticket con el anterior
+    this.bifold = Boolean(bifold);
+    this.ada = Boolean(ada);
+    this.remake = Boolean(remake);
+    this.mismo = Boolean(mismo);
+    this.fire = FIRE.includes(f0[1]);                                      // el core de fuego ya es de flat panel
+    this.rail = rail || RAIL;
     this.hshow = cut || h;
-    this.skin = skin || `${m.name} ${ftin(w)}×${ftin(this.hshow)}`;        // nombre y pulgadas
+    const tag = (ada ? ' ADA' : '') + (bifold ? ' Bifold' : '');
+    this.skin = skin || `${m.name}${tag} ${ftin(w)}×${ftin(this.hshow)}`;  // nombre y pulgadas
     this.bringsSkin = !this.mono;
     // R4 foam: carritos que pide y foam contado de la Madison
     this.carts = [];
     this.counted = 0;
-    if (flat && !this.mono && !this.conm) {
+    if (flat && !this.mono && !this.conm && !this.bifold) {
       if (model === 'MONROE') this.carts.push(`MON ${wclass('MM', w)}`);
       else if (model === 'CRAFTSMAN' || model === 'BIRKDALE') this.carts.push(`CRA ${wclass('CB', w)}`);
       else if (model === 'CONMORE') this.carts.push('CON');
@@ -66,7 +80,7 @@ export class Ticket {
     }
     // R5 MDF de grading: lo de UNA pila (la otra lleva lo mismo)
     this.mdf = null;
-    if (flat && !this.conm) {
+    if (flat && !this.conm && !this.bifold) {
       let pcs = m.mdf;
       if (h === '8/0') pcs = model === 'CONMORE' ? 'D' : pcs + ((model === 'MONROE' || model === 'MADISON') ? 's' : '');
       this.mdf = pcs;
@@ -81,14 +95,16 @@ export class Ticket {
     this.ins = 0;
     this.insSize = '';
     this.insNote = '';
-    if (model === 'MADISON' && (this.kind === 'J' || (this.kind === 'G' && !this.mono))) {
+    if (this.bifold || this.fire) {
+      // sin inserto (las ADA no lo traen)
+    } else if (model === 'MADISON' && (this.kind === 'J' || (this.kind === 'G' && !this.mono))) {
       this.ins = doors;
       const wi = MAD_INSERT_W[w];
-      this.insSize = wi ? `${inch(wi)}×${inch(MAD_INSERT_H[h])}` : 'see ticket';
+      this.insSize = wi && MAD_INSERT_H[h] ? `${inch(wi)}×${inch(MAD_INSERT_H[h])}` : 'see ticket';
       this.insNote = w === '1/6' ? 'cut' : '';
     } else if (model === 'MONROE' && h === '8/0' && 'JG'.includes(this.kind) && !this.mono) {
       this.ins = doors;
-      this.insSize = `${inch(MAD_INSERT_W[w])}×${inch(MON80_INSERT_H)}`;
+      this.insSize = MAD_INSERT_W[w] ? `${inch(MAD_INSERT_W[w])}×${inch(MON80_INSERT_H)}` : 'see ticket';
       this.insNote = '';
     }
     // R18 cores y R9 filler
@@ -96,13 +112,15 @@ export class Ticket {
     this.flush = this.fam === 'flush' && this.kind === 'P';
     this.filler = null;
     this.gap = null;
-    if ('GP'.includes(this.kind) && core && Object.hasOwn(RAILS, f0[4])) {  // P64: la flush sólida (P) también
-      this.gap = (stile || STILE[h]).sub(RAIL.mul(RAILS[f0[4]])).sub(core[1]);
-      if (this.gap.cmp(F(1, 4)) > 0) {
+    const st0 = stile || STILE[h];
+    if ('GP'.includes(this.kind) && core && st0 && Object.hasOwn(RAILS, f0[4])) {  // P64: la flush sólida (P) también
+      this.gap = st0.sub(this.rail.mul(RAILS[f0[4]])).sub(core[1]);
+      if (this.gap.cmp(PUSH) >= 0) {                                       // P93: menos de 1", rails empujados
         this.filler = this.gap.sub(4).abs().cmp(F(1, 8)) <= 0 ? [F(4), true] : [this.gap, false];
       }
     }
-    this.fill = this.filler ? [`${core[0]}×${inch(this.filler[0])}`, this.filler[1]] : null;
+    const cw = core ? (typeof core[0] === 'number' ? String(core[0]) : inch(core[0])) : '';   // el de fuego: 33-13/16
+    this.fill = this.filler ? [`${cw}×${inch(this.filler[0])}`, this.filler[1]] : null;
     // R11 estilos del día
     const st = stile || STILE[h] || null;
     this.stiles = this.frames.map((f) => [st, STILE_TYPE[f[3]] ?? f[3], this.hshow]);
@@ -113,7 +131,8 @@ export class Ticket {
   /** lo que tiene que ser igual para ir en el mismo tramo. Ni el filler (ronda 8) ni el espesor (P70)
    *  separan tramos; en flat panel la 7/4 es monolítica, y eso sí separa (mono) */
   key() {
-    return [this.model, this.w, this.h, this.cut, this.kind, this.mono, this.conm, this.skin];
+    return [this.model, this.w, this.h, this.cut, this.kind, this.mono, this.conm, this.skin, this.bifold, this.ada,
+      this.remake];
   }
 }
 
@@ -121,10 +140,37 @@ export class Ticket {
  *  guarda la app en el teléfono y así vienen los días de prueba (pruebas/casos.json) */
 export function ticketDeJSON([n, doors, model, w, o = {}]) {
   const x = { ...o };
-  if (x.core) x.core = [x.core[0], F(...x.core[1])];
+  if (x.core) x.core = [Array.isArray(x.core[0]) ? F(...x.core[0]) : x.core[0], F(...x.core[1])];
   if (x.stile) x.stile = F(...x.stile);
+  if (x.rail) x.rail = F(...x.rail);
   if (x.skinDim) x.skinDim = x.skinDim.map((p) => F(...p));
   return new Ticket(n, doors, model, w, x);
+}
+
+/**
+ * P85/P89: los remakes (naranjas) van lo antes posible, pero separados, porque cada uno ocupa una prensa entera: el
+ * primero después del primer ticket normal y luego uno cada REMAKE_EVERY tickets normales, en el orden en que vienen
+ * en el mazo. Los que no caben van al final. Un ticket de dos modelos (mismo) no se parte.
+ */
+export function ponerRemakes(ts) {
+  const gs = [];
+  for (const t of ts) {
+    if (t.mismo && gs.length) gs[gs.length - 1].push(t);
+    else gs.push([t]);
+  }
+  const rem = gs.filter((g) => g[0].remake);
+  if (!rem.length) return ts.slice();
+  const out = [];
+  let k = 0;
+  let hechos = 0;
+  for (const g of gs) {
+    if (g[0].remake) continue;
+    out.push(...g);
+    hechos++;
+    if (k < rem.length && hechos >= REMAKE_FIRST + k * REMAKE_EVERY) out.push(...rem[k++]);
+  }
+  for (const g of rem.slice(k)) out.push(...g);
+  return out;
 }
 
 /** Tickets seguidos (en el orden del mazo) que piden exactamente lo mismo. */
@@ -171,6 +217,7 @@ export class Day {
    */
   constructor(tickets, line = '', o = {}) {
     if (!tickets.length) throw new Error('no hay tickets');
+    tickets = ponerRemakes(tickets);
     this.ts = tickets;
     this.line = line;
     this.sample = Boolean(o.sample);
@@ -437,7 +484,7 @@ export class Day {
       if (t.flush) {                             // P63: solo la cantidad; un recuadro por core y su filler
         const mixed = new Set(r.ts.map((x) => x.thick)).size > 1;          // P70: si se mezclan 5/4 y 7/4
         for (const x of r.ts) {
-          const size = `${x.core[0]}×${inch(x.core[1])}`;
+          const size = x.core ? `${x.core[0]}×${inch(x.core[1])}` : '?';   // sin leer: sale con ?, no tumba la hoja
           const th = mixed ? `${x.thick}/4` : '';
           const last = items.length && items[items.length - 1].k === 'flush' ? items[items.length - 1] : null;
           if (last && last.size === size && last.th === th && JSON.stringify(last.fill) === JSON.stringify(x.fill)) {
