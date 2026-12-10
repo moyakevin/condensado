@@ -126,6 +126,11 @@ function watch(d) {
     chips.push(`${ic('i-warn')}critical zones <b>${d.zones.map((z) => thru(z.a, z.b)).join(' · ')}</b>`);
   }
   let body = chips.map((c) => `<span class="w">${c}</span>`).join('');
+  // §6.5: lo que el lector leyó con dudas va primero; el detalle, en CHECK (hoja 2)
+  const fuera = d.revisar.filter((e) => !e.enHoja).map((e) => esc(e.n));
+  const dudosos = d.revisar.filter((e) => e.enHoja).map((e) => esc(e.n));
+  if (fuera.length) body = `<span class="w ww">${ic('i-warn')}not on sheet <b>${fuera.join(', ')}</b> <span class="mute">· see CHECK</span></span>` + body;
+  if (dudosos.length) body = `<span class="w ww">${ic('i-warn')}check <b>${dudosos.join(', ')}</b> <span class="mute">· see CHECK</span></span>` + body;
   const clear = [
     ['all 6/8', !d.ts.some((t) => t.h !== '6/8')],
     ['no cut doors', !d.ts.some((t) => t.cut)],
@@ -157,7 +162,8 @@ function carry(d, r) {
 // ═══════════════════════════════════════════════════════ celdas de la tabla
 function cTickets(r) {
   const plain = tlist(r.labels, ' · ', false);
-  return `<td class="tk${plain.length <= 9 ? ' big' : ''}">${tlist(r.labels)}</td>`;
+  const dq = r.ts.some((t) => t.duda) ? `<span class="dq">${ic('i-warn')}</span>` : '';   // §6.5: revisar en el ticket
+  return `<td class="tk${plain.length <= 9 ? ' big' : ''}">${tlist(r.labels)}${dq}</td>`;
 }
 
 /** dibujo, modelo, ancho × alto; abajo, en gris y chiquito, los frame codes del tramo */
@@ -476,14 +482,36 @@ ${headerCont(d)}
 ${contBlock(tableA(d, 'runsA2', false))}
 <div class="panel">${mdfPanel(d)}</div>
 <div class="panel wide">${stilesPanel(d)}</div>
-${NOTES}
+${checkPanel(d)}${NOTES}
 ${foot('sheet 2 of 2', false)}
 </section>`;
   return p1 + '\n' + p2;
 }
 
+// §6.5 (solo la app): lo que el lector leyó con dudas, card por card, para revisarlo en el ticket. Sin dudas no sale
+// nada y la hoja queda idéntica al v7.
+const CHECK_MAX = 30;
+const CSS_CHECK = '.w.ww{white-space:normal;display:inline}.w.ww>.i{vertical-align:-3px}'
+  + 'td.tk .dq{display:inline-block;margin-left:3px;vertical-align:-1px}td.tk .dq .i{width:12px;height:12px}'
+  + '.check{flex:0 0 auto}.check .ph .hint{font-weight:500;letter-spacing:0;color:var(--mute);font-size:10px}'
+  + '.check .cks{columns:2;column-gap:16px;font-size:10.5px;line-height:13.5px}'
+  + '.check .ck{break-inside:avoid;padding:1px 0}.check .ck .badge{margin-left:0}';
+
+function checkPanel(d) {
+  if (!d.revisar.length) return '';
+  const xs = d.revisar.length > CHECK_MAX ? d.revisar.slice(0, CHECK_MAX - 1) : d.revisar;
+  const rows = xs.map((e) => `<div class="ck"><b>${esc(e.n)}</b> ${e.enHoja ? '' : `${badge('NOT ON SHEET', true)} `}`
+    + `${esc(e.cosas.join(' · '))}</div>`);
+  if (xs.length < d.revisar.length) rows.push(`<div class="ck"><b>+ ${d.revisar.length - xs.length} more cards</b> with doubts</div>`);
+  return `<div class="panel check"><div class="ph">${ic('i-warn')}CHECK ON THE TICKET`
+    + '<span class="hint">· read with doubts, or not read: check it on the ticket</span></div>'
+    + `<div class="cks">${rows.join('')}</div></div>\n`;
+}
+
 /** el documento completo, listo para imprimir en carta; el script de reparto mueve a la hoja 2 lo que no quepa */
 export function documento(d, titulo = 'Condensed sheet') {
+  // en el mismo <style>: la app dibuja la hoja como imagen con ese CSS (js/imprimir.js)
+  const extra = d.revisar.length || d.ts.some((t) => t.duda) ? CSS_CHECK : '';
   return '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>' + titulo + '</title>'
-    + `<style>${CSS}</style></head><body>${SPRITE}\n${pages(d)}\n${FLOW_JS}\n</body></html>\n`;
+    + `<style>${CSS}${extra}</style></head><body>${SPRITE}\n${pages(d)}\n${FLOW_JS}\n</body></html>\n`;
 }

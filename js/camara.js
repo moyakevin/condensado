@@ -328,7 +328,8 @@ function cargar(blob) {
 }
 
 /** ?prueba: una hoja de ticket dibujada, para probar sin cámara. window.pruebaBorrosa = true la desenfoca;
- *  window.pruebaTemblor = true desenfoca 2 de cada 3 cuadros, como la mano al tocar el botón. */
+ *  window.pruebaTemblor = true desenfoca 2 de cada 3 cuadros, como la mano al tocar el botón. Con
+ *  window.pruebaImagen (una foto de verdad ya cargada) el visor la muestra a ella: para probar un día completo */
 function hojaDePrueba() {
   const c = document.createElement('canvas');
   c.width = 1536;
@@ -337,6 +338,10 @@ function hojaDePrueba() {
   let k = 0;
   const dibujar = () => {
     ctx.filter = 'none';
+    if (window.pruebaImagen) {
+      ctx.drawImage(window.pruebaImagen, 0, 0, c.width, c.height);
+      return;
+    }
     ctx.fillStyle = '#5a5248';
     ctx.fillRect(0, 0, c.width, c.height);
     if (window.pruebaBorrosa || (window.pruebaTemblor && k++ % 3)) ctx.filter = 'blur(8px)';
@@ -358,16 +363,20 @@ function hojaDePrueba() {
 }
 
 /** ?prueba=foto: finge la foto de verdad del iPhone. Sale acostada, girada window.pruebaGiro grados (90 si no se
- *  dice), con window.pruebaFotoFalla = true falla, y con window.pruebaFotoChica = true sale de 1600 px */
+ *  dice), con window.pruebaFotoFalla = true falla, y con window.pruebaFotoChica = true sale de 1600 px. Con
+ *  window.pruebaImagen sale de esa foto, a su tamaño */
 function capturaDePrueba(video) {
   return {
     async takePhoto() {
       await new Promise((ok) => setTimeout(ok, 250));
       if (window.pruebaFotoFalla) throw Object.assign(new Error('falla de prueba'), { name: 'UnknownError' });
       const giro = window.pruebaGiro ?? 90;
-      const k = window.pruebaFotoChica ? 1600 / Math.max(video.videoWidth, video.videoHeight) : 1;
-      const w = Math.round(video.videoWidth * k);
-      const h = Math.round(video.videoHeight * k);
+      const fuente = window.pruebaImagen || video;
+      const fw = window.pruebaImagen ? fuente.naturalWidth || fuente.width : video.videoWidth;
+      const fh = window.pruebaImagen ? fuente.naturalHeight || fuente.height : video.videoHeight;
+      const k = window.pruebaFotoChica ? 1600 / Math.max(fw, fh) : 1;
+      const w = Math.round(fw * k);
+      const h = Math.round(fh * k);
       const lado = giro % 180 !== 0;
       const c = document.createElement('canvas');
       c.width = lado ? h : w;
@@ -375,7 +384,7 @@ function capturaDePrueba(video) {
       const ctx = c.getContext('2d');
       ctx.translate(c.width / 2, c.height / 2);
       ctx.rotate((-giro * Math.PI) / 180);       // la deja como saldría: hay que girarla `giro` para enderezarla
-      ctx.drawImage(video, -w / 2, -h / 2, w, h);
+      ctx.drawImage(fuente, -w / 2, -h / 2, w, h);
       return jpeg(c, 0.92);
     },
   };

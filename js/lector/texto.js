@@ -141,7 +141,7 @@ export function colaDeGenericos(textos) {
 /** "2/06" → "2/6" · "3/00" → "3/0" · "2/10" → "2/10" */
 export function pieTicket(a, b) {
   const pies = Number(a);
-  const pulg = Number(b);
+  const pulg = Number(String(b).replace(/O/g, '0'));    // el alto "8/0O"
   if (!(pies >= 1 && pies <= 9) || !(pulg >= 0 && pulg <= 11)) return null;
   return `${pies}/${pulg}`;
 }
@@ -160,9 +160,12 @@ export function pies(pul) {
 
 /** el modelo de puerta más parecido ("MADIS0N", "Vadison", "Birkdale") */
 export function modelo(s) {
-  let t = s.toUpperCase().replace(/[^A-Z ]/g, '').trim();
+  // un número entre letras es una letra mal leída: "MADI80N", "MA0ISON"
+  const LETRA = { 0: 'O', 1: 'I', 5: 'S', 8: 'B', 6: 'G', 2: 'Z' };
+  let t = s.toUpperCase().replace(/(?<=[A-Z])\d{1,2}(?=[A-Z])/g, (d) => [...d].map((c) => LETRA[c] || '').join(''))
+    .replace(/[^A-Z ]/g, '').trim();
   // la Primed White viene como "PRIM WH Flat", en la puerta y en su piel
-  if (/^[PV]R[I1]M\w*\s+W[HM]/.test(t)) t = 'PRIMED WHITE';
+  if (/^[PVD]R[I1]M\w*\s+W[HM]/.test(t)) t = 'PRIMED WHITE';
   if (t.length < 3) return null;
   const sinEsp = MODELOS.map((m) => m.replace(/ /g, ''));
   const r = parecido(t.replace(/ /g, ''), sinEsp, t.length >= 6 ? 2 : 1);
@@ -190,7 +193,7 @@ export function medida(s) {
  * ("80 172" = 80½, "20 3 4" = 20¾). Devuelve hasta `cuantas` medidas, o menos si no se leyeron.
  */
 export function medidasDim(s, cuantas) {
-  const t = s.split(/CUT|LEFT|RIGHT/i)[0].replace(/[\[\](){}|]/g, ' ').replace(/\s*\/\s*/g, '/')
+  const t = s.split(/CUT|LEFT|RIGHT/i)[0].replace(/[\[\](){}|~]/g, ' ').replace(/\s*\/\s*/g, '/')   // "18~3/8" = 18 3/8
     .replace(/(\d)\/[sS$]/g, '$1/8')                       // "26 3/s" = 26⅜ (en una fracción, la s es un 8)
     .replace(/([A-Za-z]{2,})(\d)/g, '$1 $2');            // "ENCE80" = "ENCE 80"; "8O" se queda (es 80)
   // en un pedazo con números, una letra suelta es un número mal leído ("8O" = 80); lo demás se descarta

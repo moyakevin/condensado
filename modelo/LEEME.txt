@@ -1,0 +1,12 @@
+El lector de la app (OCR) y de dónde sale
+
+det.onnx, rec.onnx y letras.json: los modelos PP-OCRv6_tiny_det y PP-OCRv6_tiny_rec de PaddleOCR (PaddlePaddle
+Authors), tal como se publican en
+https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/
+(PP-OCRv6_tiny_det_onnx_infer.tar y PP-OCRv6_tiny_rec_onnx_infer.tar). letras.json es la lista character_dict de
+su inference.yml. Licencia Apache 2.0: LICENSE-APACHE-2.0.txt.
+
+js/ocr/ort/: ONNX Runtime Web 1.24.3 (onnxruntime-web en npm), Copyright (c) Microsoft Corporation, licencia MIT
+(el aviso va al principio de ort.wasm.min.mjs).
+
+js/ocr/ppocr.js: la detección y la lectura (como el pipeline de PaddleOCR), escritas para esta app.

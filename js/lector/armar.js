@@ -403,6 +403,10 @@ function armarCard(card, rs) {
       duda('piel', '', 'cortada, pero no se leyó qué lado de la piel se corta');
     }
   }
+  // sin la medida de la piel ni los cortes de los lados no se sabe si es cortada: una 2/2 sale de una piel de 28 y
+  // solo esos dos datos lo dicen
+  const ladosSinCorte = rs.some((x) => x.piel?.dim?.cortes?.L === 0 && x.piel.dim.cortes.R === 0);
+  if (!cortada && !bifold && !conAncho && !ladosSinCorte) duda('piel', '', 'no se leyó la medida de la piel ni sus cortes: ¿es cortada?');
   // la bifold (P81, P86): su marca, su alto (6/7), su piel ("Craftsman Bifold 36×80") y el largo de su estilo
   const conNombre = rs.find((x) => x.piel && x.piel.desc.nombre);
   const pn = conNombre && conNombre.piel.desc;
@@ -642,6 +646,7 @@ export function armarDia(fotos) {
   armados.forEach((c, k) => {
     const duda = (motivo) => c.dudas.push({ campo: 'card', leido: c.n || '', motivo });
     const card = partes[k].card;
+    c.linea = card.linea || null;                       // F, L8, L7… (para el encabezado de la hoja)
     // los naranjas (1-sb:fecha) comparten etiqueta: son tickets distintos mientras no compartan un Seq#. Las dos
     // partes de un card con dos modelos son el mismo card
     const mismaSeq = (x) => x.seqs.some((s) => s.seq && c.seqs.some((t) => t.seq === s.seq));

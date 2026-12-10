@@ -103,7 +103,7 @@ document.body.dataset.hoja = archivo ? 'pdf' : 'pantalla';
 export function pagina(dia) {
   const d = dia.demo
     ? new Day(muestra(), 'SAMPLE DAY', { sample: true })
-    : new Day(dia.tickets.map(ticketDeJSON), dia.linea || '');
+    : new Day(dia.tickets.map(ticketDeJSON), dia.linea || '', { revisar: dia.revisar || [] });
   const nota = dia.demo ? 'Muestra: la app todavía no lee tus tickets.' : '';
   return documento(d, 'Condensado')
     .replace('<head>', `<head>${CABEZA}`)

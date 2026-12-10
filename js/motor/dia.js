@@ -29,10 +29,12 @@ export class Ticket {
    * @param {Frac} [o.rail]         ancho de cada rail si no es 1-1/8 (las 7/4 y las de fuego: 1-1/4, P93)
    * @param {boolean} [o.bifold]    bifold (P81, P86)    · [o.ada] ADA (P87)    · [o.remake] naranja (P85, P89)
    * @param {boolean} [o.mismo]     comparte la prensa y el ticket con el anterior: un card con dos modelos (P88)
+   * @param {boolean} [o.duda]      el lector tiene dudas de este ticket: sale ⚠ junto a su número (§6.5; solo la app)
    */
   constructor(n, doors, model, w, o = {}) {
     const { h = '6/8', frames = ['J50F52'], core = null, cut = null, seq = null, skin = null, stile = null,
-      skinDim = null, skinCut = '', rail = null, bifold = false, ada = false, remake = false, mismo = false } = o;
+      skinDim = null, skinCut = '', rail = null, bifold = false, ada = false, remake = false, mismo = false,
+      duda = false } = o;
     this.n = String(n);
     this.doors = doors;
     this.model = model;
@@ -62,6 +64,7 @@ export class Ticket {
     this.ada = Boolean(ada);
     this.remake = Boolean(remake);
     this.mismo = Boolean(mismo);
+    this.duda = Boolean(duda);
     this.fire = FIRE.includes(f0[1]);                                      // el core de fuego ya es de flat panel
     this.rail = rail || RAIL;
     this.hshow = cut || h;
@@ -213,7 +216,8 @@ export class Day {
   /**
    * @param {Ticket[]} tickets en el orden del mazo
    * @param {string} line lo que va arriba del título ("SAMPLE DAY")
-   * @param {{sample?: boolean}} [o] sample: es la muestra (sale "NOT REAL TICKETS")
+   * @param {{sample?: boolean, revisar?: Array<{n: string, enHoja: boolean, cosas: string[]}>}} [o] sample: es la
+   *   muestra (sale "NOT REAL TICKETS") · revisar: lo que el lector leyó con dudas, card por card (§6.5; solo la app)
    */
   constructor(tickets, line = '', o = {}) {
     if (!tickets.length) throw new Error('no hay tickets');
@@ -221,6 +225,7 @@ export class Day {
     this.ts = tickets;
     this.line = line;
     this.sample = Boolean(o.sample);
+    this.revisar = o.revisar || [];
     tickets.forEach((t, i) => { t.i = i; });
     this.pre = [0];
     for (const t of tickets) this.pre.push(this.pre[this.pre.length - 1] + t.doors);

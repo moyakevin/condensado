@@ -25,20 +25,22 @@ export function etiqueta(texto) {
   if (m) return { n: `${Number(digitos(m[1]))}ADA`, tipo: 'ADA' };
   m = /^([0-9OILZS]{1,2})MC$/.exec(s);
   if (m) return { n: `${Number(digitos(m[1]))}MC`, tipo: 'MC' };
-  m = /^([0-9OILZS]{1,3})-?SB:?([0-9OILZS]{3,6})$/.exec(s);
+  m = /^([0-9OILZS]{1,3})-?SB:?([0-9OILZS]{4})$/.exec(s);        // la fecha MMDD entera: "1-sb:120" no es etiqueta
   if (m) return { n: `${Number(digitos(m[1]))}-sb:${digitos(m[2])}`, tipo: 'sb' };
   return null;
 }
 
-// la medida nominal "3/00 X 6/08", como la lee el OCR a resolución completa: la X sale "%" (o K, M), la diagonal
+// la medida nominal "3/00 X 6/08", como la lee el OCR a resolución completa: la X sale "%" (o K, M, Z), la diagonal
 // del ancho se pierde ("300") y la del alto sale 7 o se pierde ("6708", "608")
-const SEP = '[X%KM*]';
+const SEP = '[X%KMZ*]';
 const ANCHO = '(\\d)\\s*\\/?\\s*(\\d{2})';
-const ALTO = '(\\d)\\s*[\\/7]?\\s*(\\d{2})';
-const RE_PUERTA = new RegExp(`([A-Z0-9]{5,7})\\s+([A-Z][A-Z.' ]*?[A-Z])\\s*,?\\s+([0-9ILZS])\\s*[PR]\\b\\s*,?\\s*${ANCHO}\\s*${SEP}\\s*${ALTO}`);
-const RE_MEDIDA_PUERTA = new RegExp(`([0-9ILZS])\\s*[PR]\\s+${ANCHO}\\s*${SEP}\\s*${ALTO}`);
+const ALTO = '(\\d)\\s*[\\/7]?\\s*(\\d[0-9O])';
+// el OCR del teléfono a veces lee la P de los paneles 9 o 2 ("CARRARA 29 2/04"): solo se acepta en el renglón
+// largo, que trae frame y modelo; y a veces se come los espacios ("2P2/10X6/08")
+const RE_PUERTA = new RegExp(`([A-Z0-9]{5,7})\\s+([A-Z][A-Z.' ]*?[A-Z])\\s*,?\\s+([0-9ILZS])\\s*(?:[PR]\\b|[29](?=\\s))\\s*,?\\s*${ANCHO}\\s*${SEP}\\s*${ALTO}`);
+const RE_MEDIDA_PUERTA = new RegExp(`([0-9ILZS])\\s*[PR]\\s*${ANCHO}\\s*${SEP}\\s*${ALTO}`);
 /** la Primed White no dice paneles: "P50J50 PRIM WH Flat 2/10 X 6/08" (o "vRIM WM") */
-const RE_PUERTA_PW = new RegExp(`([A-Z0-9]{5,7})\\s+([PV]R[I1]M\\w*\\s+W[HM]\\w*)(?:\\s+F[L1I]AT)?\\s*,?\\s+${ANCHO}\\s*${SEP}\\s*${ALTO}`);
+const RE_PUERTA_PW = new RegExp(`([A-Z0-9]{5,7})\\s+([PVD]R[I1]M\\w*\\s+W[HM]\\w*)(?:\\s+[A-Z0-9]{0,2}AT)?\\s*,?\\s+${ANCHO}\\s*${SEP}\\s*${ALTO}`);
 /** el renglón de la puerta que el OCR partió en dos: el primer pedazo acaba en el ancho, el segundo empieza en la X */
 const RE_PUERTA_CORTA = new RegExp(`\\d\\s*[PR]\\s+${ANCHO}\\s*$`);
 const RE_REAL = new RegExp(`^(?:([0-9OIl]{1,3})\\s+)?(\\d)\\s*\\/\\s*(\\d{2})(?:-(\\d{1,2}\\/\\d{1,2}))?\\s*${SEP}\\s*${ALTO}(?:-(\\d{1,2}\\/\\d{1,2}))?$`);
@@ -94,6 +96,9 @@ function clasificar(b, renglon, cola) {
     };
     if (!larga) {                                      // sin frame legible: quizá el modelo sí
       const antes = u.slice(0, m.index).trim().split(/\s+/);
+      // el frame (6) y el modelo pegados: "G5OJ5OCAIMAN"
+      const pegados = /^([A-Z0-9]{6})([A-Z]{4,})$/.exec(antes[antes.length - 1] || '');
+      if (pegados && /\d/.test(pegados[1])) antes.splice(-1, 1, pegados[1], pegados[2]);
       v.modeloLeido = antes.slice(-1)[0] || null;
       v.modelo = v.modeloLeido ? modelo(v.modeloLeido) : null;
       v.frame = antes.length >= 2 ? antes[antes.length - 2] : null;
@@ -220,19 +225,31 @@ function anchoPieza(u) {
   return null;
 }
 
+/** un número de la medida de la piel con letras que parecen números ("S0" es 80): el único que es posible, o null */
+function numPiel(s, posible) {
+  const ALT = { O: '0', D: '0', I: '1', L: '1', Z: '2', S: '58', B: '8' };
+  let opciones = [''];
+  for (const c of s) opciones = opciones.flatMap((o) => [...(/\d/.test(c) ? c : ALT[c] || '')].map((d) => o + d));
+  const buenas = [...new Set(opciones.map(Number).filter(posible))];
+  return buenas.length === 1 ? buenas[0] : null;
+}
+
 function piel(u) {
-  const m = /(\d{2})\s*[X%]\s*(\d{2})\s*$/.exec(u);
+  // "28X80" al final; el OCR del teléfono lo lee también "28XS0" o "30Z80"
+  const m = /([0-9OILZSBD]{2})\s*[X%Z*K]\s*([0-9OILZSBD]{2})\s*$/.exec(u);
+  const w = m ? numPiel(m[1], (n) => n >= 12 && n <= 48 && n % 2 === 0) : null;
+  const h = m ? numPiel(m[2], (n) => [80, 84, 96].includes(n)) : null;
   const p = /([0-9ILZS])\s*P\b/.exec(u);
   const bifold = /B[I1L]F[O0]LD/.test(u);
   const ada = /-\s*ADA\b/.test(u);                     // "SK Madison 1P 36X80 -ADA"
   const palabras = u.replace(/^\W*SK\b/, '').replace(/\(?\bSM[A-Z]{1,3}\b\)?|\(S\w{2,3}\)?/g, ' ')
-    .replace(/B[I1L]F[O0]LD.*$/, '').replace(/\d\s*P\b.*$/, '').replace(/\d{2}\s*[X%]\s*\d{2}.*$/, '')
-    .replace(/[^A-Z ]/g, ' ').trim();
+    .replace(/B[I1L]F[O0]LD.*$/, '').replace(/\d\s*P\b.*$/, '').replace(/\d[0-9OILZSBD]\s*[X%Z*K]\s*[0-9OILZSBD]{2}.*$/, '')
+    .replace(/[^A-Z0-9 ]/g, ' ').trim();
   return {
     nombre: palabras ? modelo(palabras) : null,
     paneles: p ? Number(digitos(p[1])) : null,
-    w: m ? Number(m[1]) : null,
-    h: m ? Number(m[2]) : null,
+    w: w && h ? w : null,
+    h: w && h ? h : null,
     ...(bifold ? { bifold } : {}),
     ...(ada ? { ada } : {}),
   };
@@ -374,16 +391,18 @@ export function leerHoja(foto, cola) {
   for (const b of cajas) {
     let m;
     if (!hoja.batch && (m = /BATCH[:.]?\s*([0-9OIl]{6})/.exec(b.u))) hoja.batch = digitos(m[1]);
-    if (!hoja.fecha && (m = /[SB5]CHED.{0,2}DATE\w?[:.]?\s*(\d\d\/\d\d\/\d\d)/.exec(b.u))) hoja.fecha = m[1];
+    if (!hoja.fecha && (m = /[SB5]CHE[D0O].{0,2}[D0O]ATE\w?[:.]?\s*(\d\d\/\d\d\/\d\d)/.exec(b.u))) hoja.fecha = m[1];
     if (!hoja.tipo) {
-      if (/FLAT P|[PB]LAT P|INTBT[FPB]LAT/.test(b.u)) hoja.tipo = 'F';
+      // "m-intbtFlat", que el OCR también lee "m-intbt71at" (y entonces no es la Line 7)
+      if (/FLAT P|[PB]LAT P|INTBT[FPB]LAT|INTBT\w?[L1I]AT\b/.test(b.u)) hoja.tipo = 'F';
       else if (/\bADA\b|INTBTADA/.test(b.u)) hoja.tipo = 'ADA';      // "Lay-Up - ADA - ** SKINS **"
       else if (/\bSKINS\b|INTBTMCS/.test(b.u)) hoja.tipo = 'MC';
-      else if (/[LH]INE 7|INTBT7/.test(b.u)) hoja.tipo = 'L7';
-      else if (/[LH]INE 8|INTBT8/.test(b.u)) hoja.tipo = 'L8';
+      else if (/[LH]INE 7|INTBT7\b/.test(b.u)) hoja.tipo = 'L7';
+      else if (/[LH]INE 8|INTBT8\b/.test(b.u)) hoja.tipo = 'L8';
     }
-    if (!hoja.card && (m = /\bCAR[DCEX]\w?[:.]?\s+([0-9OIl]{1,4}|\d{1,2}MC)$/.exec(b.u))) hoja.card = digitos(m[1]).replace(/^0+/, '');
-    if (!hoja.card && /\bCAR[DCEX]\w?[:.]?$/.test(b.u)) {      // el número quedó en otra caja, a la derecha
+    // "Card:", que el OCR también lee "Caxa:"
+    if (!hoja.card && (m = /\b(?:CAR[DCEX]|CA[XK][AD])\w?[:.]?\s+([0-9OIl]{1,4}|\d{1,2}MC)$/.exec(b.u))) hoja.card = digitos(m[1]).replace(/^0+/, '');
+    if (!hoja.card && /\b(?:CAR[DCEX]|CA[XK][AD])\w?[:.]?$/.test(b.u)) {      // el número quedó en otra caja, a la derecha
       const d = cajas.filter((x) => x.cx > b.cx && Math.abs(x.yy - b.yy) < 0.8 * paso && /^[0-9OIl]{1,4}$|^\d{1,2}MC$/.test(x.u))
         .sort((x, y) => x.cx - y.cx)[0];
       if (d) hoja.card = digitos(d.u).replace(/^0+/, '');

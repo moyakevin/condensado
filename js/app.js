@@ -1,16 +1,20 @@
 // La app (PLAN §6.1): una sola pantalla, la cámara, con el botón grande para tomar la foto y el de Listo.
-// Al tocar Listo, si alguna foto salió mal te la enseña para que la repitas (P58) y luego abre la hoja lista para
-// imprimir (P57). Las fotos se guardan en el teléfono en el orden en que las tomas: ese es el orden del mazo.
+// Cada foto se lee (OCR) en cuanto la tomas, aparte, mientras tomas la siguiente (js/lector.js). Al tocar Listo, si
+// alguna foto salió mal o no se pudo leer te la enseña para que la repitas (P58), y luego abre la hoja lista para
+// imprimir (P57), con lo dudoso marcado (§6.5). Las fotos se guardan en el teléfono en el orden en que las tomas:
+// ese es el orden del mazo.
 import * as datos from './datos.js';
 import * as camara from './camara.js';
 import { medir, problema, MOTIVO } from './calidad.js';
-import { leerDia } from './lector.js';
+import { leerDia, leerFoto, prepararLector } from './lector.js';
 
 const $ = (id) => document.getElementById(id);
 const visor = $('visor');
-const fotos = [];          // las del día, en orden: { id, blob, mini, ancho, alto, medidas, problema, aceptada, hora }
+const fotos = [];          // las del día, en orden: { id, blob, mini, ancho, alto, medidas, problema, aceptada, hora,
+                           //   ocr (lo leído), dejar (no se pudo leer y la dejaste así) }
 let repitiendo = null;     // la foto que se está repitiendo (P58)
 let enRevision = null;     // la que enseña la pantalla de repetir
+let porQueRevision = null; // 'calidad' (salió borrosa, oscura…) o 'lectura' (no se pudo leer)
 let ocupada = false;       // tomando una foto: así un doble toque no saca dos
 const urls = {};           // las imágenes que se están viendo, para soltar la memoria al cambiarlas
 
@@ -24,6 +28,8 @@ async function iniciar() {
   avisoInstalar();
   fotos.push(...(await datos.fotos()));
   pintar();
+  prepararLector();
+  for (const f of fotos) if (!f.ocr) leerEnFondo(f);
   await encender();
   pantallaEncendida();
 }
@@ -36,6 +42,7 @@ function enlazar() {
   $('sin-camara-iphone').addEventListener('click', () => $('archivo').click());
   $('rep-cancelar').addEventListener('click', () => { repitiendo = null; pintar(); });
   $('rev-repetir').addEventListener('click', () => { repitiendo = enRevision; mostrar('camara'); pintar(); });
+  $('rev-volver').addEventListener('click', () => { mostrar('camara'); pintar(); });
   $('rev-usar').addEventListener('click', usarAsi);
   // compartir y abrir la cámara del iPhone tienen que salir del mismo toque, sin esperar nada antes
   $('m-compartir').addEventListener('click', () => { cerrarMenu(); compartir(); });
@@ -100,6 +107,7 @@ async function guardar({ blob, ancho, alto, chica, toma }) {
     await datos.cambiarFoto(f);
     fotos[fotos.indexOf(repitiendo)] = f;
     repitiendo = null;
+    leerEnFondo(f);
     pintar();
     await listo();                           // la siguiente que salió mal, o la hoja
     return;
@@ -107,7 +115,19 @@ async function guardar({ blob, ancho, alto, chica, toma }) {
   f.id = await datos.agregarFoto(f);
   fotos.push(f);
   if (fotos.length === 1) datos.persistir();
+  leerEnFondo(f);
   pintar();
+}
+
+/** la lee mientras tomas la siguiente; lo leído se guarda con la foto (por si cierras la app) */
+function leerEnFondo(f) {
+  leerFoto(f).then(async () => {
+    if (fotos.includes(f)) await datos.cambiarFoto(f);
+    pintar();
+  }).catch((e) => {
+    console.warn('no se pudo leer la foto:', e);             // al tocar Listo se intenta otra vez
+    pintar();
+  });
 }
 
 function destello() {
@@ -129,28 +149,55 @@ async function listo() {
   }
   $('listo').disabled = true;
   try {
-    const leido = await leerDia(fotos);       // Fase 1–2: todavía no lee, así que sale la muestra
-    await datos.guardar('dia', leido ? { ...leido, fotos: fotos.length } : { demo: true, fotos: fotos.length });
+    const dia = await leerDia(fotos, leyendo);
+    // una foto que no se pudo leer: a repetirla (P58), salvo que ya la hayas dejado así. Las repetidas no cuentan
+    const sinLeer = dia.avisos.find((a) => !/repetida/.test(a.motivo) && !fotos[a.foto].dejar);
+    if (sinLeer) {
+      revisar(fotos[sinLeer.foto], 'lectura', sinLeer.motivo);
+      return;
+    }
+    if (!dia.tickets.length) {
+      aviso('No salió ningún ticket de estas fotos');
+      return;
+    }
+    await datos.guardar('dia', { linea: dia.linea, tickets: dia.tickets, revisar: dia.revisar, fotos: fotos.length });
     camara.apagar();
     location.href = 'hoja.html';
+  } catch (e) {
+    aviso(`No se pudieron leer las fotos: ${e.message}`);
   } finally {
+    leyendo(null);
     $('listo').disabled = false;
   }
 }
 
-/** la foto que salió mal, para repetirla (P58) */
-function revisar(f) {
+/** mientras se leen las fotos que faltan, al tocar Listo */
+function leyendo(hechas, total) {
+  $('leyendo').hidden = hechas == null || hechas >= total;
+  if (hechas != null) $('leyendo-n').textContent = `${hechas} de ${total}`;
+}
+
+/** la foto que salió mal o que no se pudo leer, para repetirla (P58) */
+function revisar(f, por = 'calidad', motivo = null) {
   enRevision = f;
+  porQueRevision = por;
   ver('rev-img', f.blob);
   $('rev-titulo').textContent = `Foto ${fotos.indexOf(f) + 1} de ${fotos.length}`;
-  $('rev-motivo').textContent = `Salió ${MOTIVO[f.problema]}. Repítela.`;
-  const m = f.medidas;                        // Fase 1: los números, para ajustar los límites
+  const m = f.medidas;                        // los números, para ajustar los límites
+  if (por === 'calidad') {
+    $('rev-motivo').textContent = `Salió ${MOTIVO[f.problema]}. Repítela.`;
+    $('rev-usar').textContent = 'Usarla así';
+  } else {
+    $('rev-motivo').textContent = motivo.charAt(0).toUpperCase() + motivo.slice(1) + '.';
+    $('rev-usar').textContent = 'Seguir sin ella';
+  }
   $('rev-datos').textContent = `nitidez ${m.nitidez} · brillo ${m.brillo} · quemado ${(m.reflejo * 100).toFixed(1)} %`;
   mostrar('revisar');
 }
 
 async function usarAsi() {
-  enRevision.aceptada = true;
+  if (porQueRevision === 'calidad') enRevision.aceptada = true;
+  else enRevision.dejar = true;              // no se pudo leer: la hoja sale sin ella, y su card con ⚠
   await datos.cambiarFoto(enRevision);
   pintar();
   await listo();
@@ -220,7 +267,8 @@ async function otroDia() {
 function pintar() {
   const n = fotos.length;
   const ult = fotos[n - 1];
-  $('cuenta').textContent = nFotos(n);
+  const sinLeer = fotos.filter((f) => !f.ocr).length;
+  $('cuenta').textContent = nFotos(n) + (sinLeer ? ` · leyendo ${sinLeer}` : '');
   ver('mini-img', ult?.mini);
   $('miniatura').classList.toggle('vacia', !ult);
   $('miniatura').classList.toggle('mala', Boolean(ult?.problema && !ult.aceptada));
